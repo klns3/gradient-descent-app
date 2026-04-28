@@ -1,0 +1,80 @@
+[
+  {
+    "model": "main.example",
+    "fields": {
+      "title": "Классический минимум",
+      "description": "Простейший случай с быстрой сходимостью к точке (0,0)",
+      "a": 1, "b": 1, "c": 0, "d": 0, "e": 0, "k": 0,
+      "x0": 5, "y0": -4,
+      "learning_rate": 0.1,
+      "max_iterations": 100,
+      "epsilon": 0.001,
+      "category": "basic"
+    }
+  },
+  {
+    "model": "main.example",
+    "fields": {
+      "title": "Вытянутый минимум",
+      "description": "Разная кривизна по осям, наблюдается зигзагообразная траектория",
+      "a": 1, "b": 10, "c": 0, "d": 0, "e": 0, "k": 0,
+      "x0": 5, "y0": 5,
+      "learning_rate": 0.05,
+      "max_iterations": 200,
+      "epsilon": 0.001,
+      "category": "slow"
+    }
+  },
+  {
+    "model": "main.example",
+    "fields": {
+      "title": "Седловая поверхность",
+      "description": "Функция не имеет минимума, собственные значения разного знака",
+      "a": 1, "b": -1, "c": 0, "d": 0, "e": 0, "k": 0,
+      "x0": 2, "y0": 2,
+      "learning_rate": 0.1,
+      "max_iterations": 50,
+      "epsilon": 0.001,
+      "category": "divergence"
+    }
+  },
+  {
+    "model": "main.example",
+    "fields": {
+      "title": "Связанные переменные",
+      "description": "Наличие члена xy наклоняет поверхность, траектория идёт по диагонали",
+      "a": 1, "b": 1, "c": 1, "d": 0, "e": 0, "k": 0,
+      "x0": 4, "y0": -3,
+      "learning_rate": 0.08,
+      "max_iterations": 150,
+      "epsilon": 0.001,
+      "category": "basic"
+    }
+  },
+  {
+    "model": "main.example",
+    "fields": {
+      "title": "Расходимость алгоритма",
+      "description": "Слишком большой шаг обучения приводит к расходимости",
+      "a": 1, "b": 1, "c": 0, "d": 0, "e": 0, "k": 0,
+      "x0": 3, "y0": 3,
+      "learning_rate": 1.2,
+      "max_iterations": 50,
+      "epsilon": 0.001,
+      "category": "divergence"
+    }
+  },
+  {
+    "model": "main.example",
+    "fields": {
+      "title": "Быстрая сходимость",
+      "description": "Оптимальный шаг обучения обеспечивает быстрое достижение минимума",
+      "a": 2, "b": 2, "c": 0, "d": 0, "e": 0, "k": 0,
+      "x0": 5, "y0": 5,
+      "learning_rate": 0.2,
+      "max_iterations": 50,
+      "epsilon": 0.0001,
+      "category": "fast"
+    }
+  }
+]

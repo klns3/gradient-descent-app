@@ -1,0 +1,642 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Просмотр запуска #{{ run.id }}</title>
+
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('luft_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'main/css/style.css' %}">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body class="app-body">
+
+<nav class="navbar navbar-expand-lg app-navbar shadow-sm">
+    <div class="container-fluid px-4">
+        <div class="d-flex flex-column">
+            <span class="navbar-brand mb-0 app-brand">Просмотр запуска #{{ run.id }}</span>
+            <small class="text-white-50">
+                Пользователь: <strong class="text-white">{{ run.user.username }}</strong>
+            </small>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3 mt-lg-0">
+            <button type="button" class="btn btn-light app-nav-btn theme-toggle-btn w-auto" data-theme-toggle>
+                🌙 Тёмная тема
+            </button>
+            <a class="btn btn-light app-nav-btn" href="{% url 'history_list' %}">Назад к сохраненным результатам</a>
+            <a class="btn btn-light app-nav-btn" href="{% url 'home' %}">На главную</a>
+            <a class="btn btn-success fw-semibold" href="{% url 'home' %}?{{ repeat_query }}&autorun=1">
+                Повторить и запустить
+            </a>
+        </div>
+    </div>
+</nav>
+
+<main class="container-fluid px-4 py-4">
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-lg app-card h-100 detail-card-new">
+                <div class="card-header detail-card-header">
+                    <h3 class="mb-0">Общая информация</h3>
+                </div>
+                <div class="card-body">
+                    <div class="detail-info-grid">
+                        <div class="detail-info-item"><span class="detail-label">Пользователь</span><span class="detail-value">{{ run.user.username }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Дата</span><span class="detail-value">{{ run.created_at|date:"d.m.Y H:i" }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Статус</span><span class="detail-value">{{ run.get_status_display }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Причина остановки</span><span class="detail-value">{{ run.get_stop_reason_display|default:"—" }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Количество шагов</span><span class="detail-value">{{ run.steps_count }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Итоговое значение</span><span class="detail-value">{{ run.final_value|floatformat:8 }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Итоговая точка</span><span class="detail-value">({{ run.final_x|floatformat:6 }}, {{ run.final_y|floatformat:6 }})</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-lg app-card h-100 detail-card-new">
+                <div class="card-header detail-card-header detail-card-header-alt">
+                    <h3 class="mb-0">Параметры функции и алгоритма</h3>
+                </div>
+                <div class="card-body">
+                    <div class="detail-info-grid">
+                        <div class="detail-info-item"><span class="detail-label">a</span><span class="detail-value">{{ run.a }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">b</span><span class="detail-value">{{ run.b }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">c</span><span class="detail-value">{{ run.c }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">d</span><span class="detail-value">{{ run.d }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">e</span><span class="detail-value">{{ run.e }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">k</span><span class="detail-value">{{ run.k }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">x₀</span><span class="detail-value">{{ run.x0 }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">y₀</span><span class="detail-value">{{ run.y0 }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Шаг обучения</span><span class="detail-value">{{ run.learning_rate }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Максимум итераций</span><span class="detail-value">{{ run.max_iterations }}</span></div>
+                        <div class="detail-info-item"><span class="detail-label">Точность</span><span class="detail-value">{{ run.epsilon }}</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if steps %}
+        <script type="application/json" id="detail-steps-data">
+            {{ steps_json|safe }}
+        </script>
+
+        <script type="application/json" id="detail-params-data">
+            {{ params_json|safe }}
+        </script>
+    {% endif %}
+
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-lg app-card h-100 detail-card-new">
+                <div class="card-header detail-card-header">
+                    <h3 class="mb-0">2D-график траектории</h3>
+                </div>
+                <div class="card-body">
+                    {% if steps %}
+                        <div id="detail-plot-2d" class="detail-plot"></div>
+                    {% else %}
+                        <p class="text-secondary mb-0">Нет данных для построения графика.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-6">
+            <div class="card border-0 shadow-lg app-card h-100 detail-card-new">
+                <div class="card-header detail-card-header detail-card-header-alt">
+                    <h3 class="mb-0">3D-график поверхности</h3>
+                </div>
+                <div class="card-body">
+                    {% if steps %}
+                        <div id="detail-plot-3d" class="detail-plot"></div>
+                    {% else %}
+                        <p class="text-secondary mb-0">Нет данных для построения графика.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-lg app-card detail-card-new mb-4">
+        <div class="card-header detail-card-header detail-card-header-alt">
+            <h3 class="mb-0">Шаги алгоритма</h3>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 detail-table">
+                    <thead>
+                    <tr>
+                        <th>Шаг</th>
+                        <th>x</th>
+                        <th>y</th>
+                        <th>grad_x</th>
+                        <th>grad_y</th>
+                        <th>f(x, y)</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for step in steps %}
+                        <tr>
+                            <td><span class="table-step-badge">{{ step.step_number }}</span></td>
+                            <td>{{ step.x|floatformat:6 }}</td>
+                            <td>{{ step.y|floatformat:6 }}</td>
+                            <td>{{ step.grad_x|floatformat:6 }}</td>
+                            <td>{{ step.grad_y|floatformat:6 }}</td>
+                            <td>{{ step.function_value|floatformat:8 }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-secondary py-4">Шаги отсутствуют.</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-lg app-card detail-card-new mb-4">
+        <div class="card-header detail-card-header">
+            <h3 class="mb-0">Математический анализ запуска</h3>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="detail-info-grid">
+                <div class="detail-info-item"><span class="detail-label">grad_x</span><span class="detail-value">{{ run.final_grad_x|floatformat:6 }}</span></div>
+                <div class="detail-info-item"><span class="detail-label">grad_y</span><span class="detail-value">{{ run.final_grad_y|floatformat:6 }}</span></div>
+                <div class="detail-info-item"><span class="detail-label">||grad||</span><span class="detail-value">{{ run.final_grad_norm|floatformat:6 }}</span></div>
+                <div class="detail-info-item"><span class="detail-label">log10(||grad||)</span><span class="detail-value">{{ run.final_log_grad_norm|floatformat:6 }}</span></div>
+                <div class="detail-info-item"><span class="detail-label">Ошибка до минимума</span><span class="detail-value">{{ run.error_to_minimum|floatformat:6 }}</span></div>
+                <div class="detail-info-item"><span class="detail-label">Ошибка по f(x, y)</span><span class="detail-value">{{ run.error_by_value|floatformat:6 }}</span></div>
+                <div class="detail-info-item"><span class="detail-label">Тип экстремума</span><span class="detail-value">{{ run.extremum_type|default:"—" }}</span></div>
+                <div class="detail-info-item">
+                    <span class="detail-label">Матрица Гессе</span>
+                    <span class="detail-value">
+                        [[{{ run.hessian_11|floatformat:4 }}, {{ run.hessian_12|floatformat:4 }}],
+                        [{{ run.hessian_21|floatformat:4 }}, {{ run.hessian_22|floatformat:4 }}]]
+                    </span>
+                </div>
+                <div class="detail-info-item">
+                    <span class="detail-label">Собственные значения</span>
+                    <span class="detail-value">
+                        λ₁={{ run.lambda_1|floatformat:4 }},
+                        λ₂={{ run.lambda_2|floatformat:4 }}
+                    </span>
+                </div>
+                <div class="detail-info-item"><span class="detail-label">Анализ шага</span><span class="detail-value">{{ run.learning_rate_analysis|default:"—" }}</span></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+{% if steps %}
+<script>
+    function getDetailPlotTheme() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+        return {
+            paperBg: isDark ? '#0f172a' : '#ffffff',
+            plotBg: isDark ? '#0f172a' : '#ffffff',
+            fontColor: isDark ? '#e5e7eb' : '#111827',
+            gridColor: isDark ? 'rgba(148, 163, 184, 0.25)' : '#e5e7eb',
+            zeroLineColor: isDark ? 'rgba(226, 232, 240, 0.55)' : '#9ca3af',
+            axisLineColor: isDark ? 'rgba(226, 232, 240, 0.35)' : '#d1d5db',
+            finishColor: isDark ? '#f8fafc' : '#111827',
+            labelColor: isDark ? '#e5e7eb' : '#111827'
+        };
+    }
+
+    function calculateDetailFunctionValue(x, y, params) {
+        return params.a * x * x + params.b * y * y + params.c * x * y + params.d * x + params.e * y + params.k;
+    }
+
+    function buildDetailAxisValues(start, end, step) {
+        const values = [];
+
+        for (let v = start; v <= end; v += step) {
+            values.push(Number(v.toFixed(6)));
+        }
+
+        return values;
+    }
+
+    function getDetailGridStep(rangeMin, rangeMax) {
+        const span = rangeMax - rangeMin;
+
+        if (span <= 4) return 0.05;
+        if (span <= 8) return 0.1;
+        if (span <= 16) return 0.2;
+        if (span <= 30) return 0.5;
+        if (span <= 80) return 1;
+        if (span <= 160) return 2;
+        if (span <= 300) return 5;
+        if (span <= 700) return 10;
+
+        return 25;
+    }
+
+    function buildDetailSurfaceData(params, xValues, yValues) {
+        const zValues = [];
+
+        for (let yi = 0; yi < yValues.length; yi++) {
+            const row = [];
+
+            for (let xi = 0; xi < xValues.length; xi++) {
+                row.push(calculateDetailFunctionValue(xValues[xi], yValues[yi], params));
+            }
+
+            zValues.push(row);
+        }
+
+        return zValues;
+    }
+
+    function buildPlotRange(xs, ys, params) {
+        let minX = Math.min(...xs, params.x0);
+        let maxX = Math.max(...xs, params.x0);
+        let minY = Math.min(...ys, params.y0);
+        let maxY = Math.max(...ys, params.y0);
+
+        let padX = (maxX - minX) * 0.35;
+        let padY = (maxY - minY) * 0.35;
+
+        if (padX === 0) padX = 2;
+        if (padY === 0) padY = 2;
+
+        const minSpan = 6;
+
+        let xMin = minX - padX;
+        let xMax = maxX + padX;
+        let yMin = minY - padY;
+        let yMax = maxY + padY;
+
+        if (xMax - xMin < minSpan) {
+            const center = (xMin + xMax) / 2;
+            xMin = center - minSpan / 2;
+            xMax = center + minSpan / 2;
+        }
+
+        if (yMax - yMin < minSpan) {
+            const center = (yMin + yMax) / 2;
+            yMin = center - minSpan / 2;
+            yMax = center + minSpan / 2;
+        }
+
+        return { xMin, xMax, yMin, yMax };
+    }
+
+    function makeDetailRangeProportional(range, container) {
+        let plotWidth = 1;
+        let plotHeight = 1;
+
+        if (container) {
+            plotWidth = container.clientWidth || 1;
+            plotHeight = container.clientHeight || 1;
+        }
+
+        const visualRatio = plotWidth / plotHeight;
+
+        let xMin = range.xMin;
+        let xMax = range.xMax;
+        let yMin = range.yMin;
+        let yMax = range.yMax;
+
+        const xCenter = (xMin + xMax) / 2;
+        const yCenter = (yMin + yMax) / 2;
+
+        let xSpan = xMax - xMin;
+        let ySpan = yMax - yMin;
+
+        if (xSpan <= 0) xSpan = 8;
+        if (ySpan <= 0) ySpan = 8;
+
+        const requiredXSpan = ySpan * visualRatio;
+        const requiredYSpan = xSpan / visualRatio;
+
+        if (xSpan < requiredXSpan) {
+            xSpan = requiredXSpan;
+            xMin = xCenter - xSpan / 2;
+            xMax = xCenter + xSpan / 2;
+        }
+
+        if (ySpan < requiredYSpan) {
+            ySpan = requiredYSpan;
+            yMin = yCenter - ySpan / 2;
+            yMax = yCenter + ySpan / 2;
+        }
+
+        return { xMin, xMax, yMin, yMax };
+    }
+
+    function drawDetailPlots() {
+        const theme = getDetailPlotTheme();
+
+        const dataElement = document.getElementById('detail-steps-data');
+        const paramsElement = document.getElementById('detail-params-data');
+        const plot2dElement = document.getElementById('detail-plot-2d');
+        const plot3dElement = document.getElementById('detail-plot-3d');
+
+        if (!dataElement || !paramsElement || !plot2dElement || !plot3dElement) {
+            return;
+        }
+
+        let steps;
+        let params;
+
+        try {
+            steps = JSON.parse(dataElement.textContent.trim());
+            params = JSON.parse(paramsElement.textContent.trim());
+        } catch (error) {
+            console.error('Ошибка чтения данных графика:', error);
+            plot2dElement.innerHTML = '<p>Ошибка чтения данных графика.</p>';
+            plot3dElement.innerHTML = '<p>Ошибка чтения данных графика.</p>';
+            return;
+        }
+
+        if (!steps || steps.length === 0) {
+            plot2dElement.innerHTML = '<p>Нет данных для построения графика.</p>';
+            plot3dElement.innerHTML = '<p>Нет данных для построения графика.</p>';
+            return;
+        }
+
+        const xs = steps.map(step => step.x);
+        const ys = steps.map(step => step.y);
+        const fValues = steps.map(step => step.function_value);
+        const stepNumbers = steps.map(step => step.step_number);
+
+        const range = makeDetailRangeProportional(
+            buildPlotRange(xs, ys, params),
+            plot2dElement
+        );
+
+        const stepX = getDetailGridStep(range.xMin, range.xMax);
+        const stepY = getDetailGridStep(range.yMin, range.yMax);
+
+        const xValues = buildDetailAxisValues(range.xMin, range.xMax, stepX);
+        const yValues = buildDetailAxisValues(range.yMin, range.yMax, stepY);
+        const zValues = buildDetailSurfaceData(params, xValues, yValues);
+
+        const contourTrace = {
+            x: xValues,
+            y: yValues,
+            z: zValues,
+            type: 'contour',
+            name: 'Линии уровня',
+            colorscale: 'Viridis',
+            contours: {
+                coloring: 'heatmap',
+                showlabels: true,
+                labelfont: {
+                    size: 10,
+                    color: theme.labelColor
+                }
+            },
+            line: {
+                smoothing: 0.85
+            },
+            hovertemplate: 'x: %{x:.6f}<br>y: %{y:.6f}<br>f(x, y): %{z:.6f}<extra></extra>'
+        };
+
+        const trajectoryTrace2D = {
+            x: xs,
+            y: ys,
+            mode: 'lines+markers',
+            type: 'scatter',
+            name: 'Траектория',
+            marker: {
+                size: 8,
+                color: '#ef4444'
+            },
+            line: {
+                width: 3,
+                color: '#ef4444'
+            },
+            text: stepNumbers.map((step, index) => `Шаг: ${step}<br>f(x, y): ${Number(fValues[index]).toFixed(6)}`),
+            hovertemplate: '%{text}<br>x: %{x:.6f}<br>y: %{y:.6f}<extra></extra>'
+        };
+
+        const startTrace2D = {
+            x: [xs[0]],
+            y: [ys[0]],
+            mode: 'markers',
+            type: 'scatter',
+            name: 'Старт',
+            marker: {
+                size: 14,
+                color: '#22c55e',
+                symbol: 'diamond'
+            },
+            hovertemplate: 'Старт<br>x: %{x:.6f}<br>y: %{y:.6f}<extra></extra>'
+        };
+
+        const finishTrace2D = {
+            x: [xs[xs.length - 1]],
+            y: [ys[ys.length - 1]],
+            mode: 'markers',
+            type: 'scatter',
+            name: 'Финиш',
+            marker: {
+                size: 14,
+                color: theme.finishColor,
+                symbol: 'circle'
+            },
+            hovertemplate: 'Финиш<br>x: %{x:.6f}<br>y: %{y:.6f}<extra></extra>'
+        };
+
+        const layout2D = {
+            title: 'Траектория движения точки по линиям уровня',
+            paper_bgcolor: theme.paperBg,
+            plot_bgcolor: theme.plotBg,
+            font: {
+                color: theme.fontColor
+            },
+            xaxis: {
+                title: 'x',
+                range: [range.xMin, range.xMax],
+                zeroline: true,
+                zerolinewidth: 1,
+                zerolinecolor: theme.zeroLineColor,
+                showgrid: true,
+                gridcolor: theme.gridColor,
+                linecolor: theme.axisLineColor,
+                tickcolor: theme.axisLineColor
+            },
+            yaxis: {
+                title: 'y',
+                range: [range.yMin, range.yMax],
+                zeroline: true,
+                zerolinewidth: 1,
+                zerolinecolor: theme.zeroLineColor,
+                showgrid: true,
+                gridcolor: theme.gridColor,
+                linecolor: theme.axisLineColor,
+                tickcolor: theme.axisLineColor
+            },
+            margin: {
+                l: 60,
+                r: 30,
+                t: 60,
+                b: 60
+            },
+            legend: {
+                orientation: 'h',
+                y: 1.1
+            }
+        };
+
+        Plotly.react(
+            'detail-plot-2d',
+            [contourTrace, trajectoryTrace2D, startTrace2D, finishTrace2D],
+            layout2D,
+            {
+                responsive: true,
+                displayModeBar: true
+            }
+        );
+
+        const surfaceTrace3D = {
+            x: xValues,
+            y: yValues,
+            z: zValues,
+            type: 'surface',
+            name: 'Поверхность',
+            colorscale: 'Viridis',
+            opacity: 0.9,
+            showscale: true,
+            hovertemplate: 'x: %{x:.6f}<br>y: %{y:.6f}<br>f(x, y): %{z:.6f}<extra></extra>'
+        };
+
+        const trajectoryTrace3D = {
+            x: xs,
+            y: ys,
+            z: fValues,
+            mode: 'lines+markers',
+            type: 'scatter3d',
+            name: 'Траектория',
+            line: {
+                width: 6,
+                color: '#ef4444'
+            },
+            marker: {
+                size: 4,
+                color: '#ef4444'
+            },
+            text: stepNumbers.map((step, index) => `Шаг: ${step}<br>f(x, y): ${Number(fValues[index]).toFixed(6)}`),
+            hovertemplate: '%{text}<br>x: %{x:.6f}<br>y: %{y:.6f}<br>f(x, y): %{z:.6f}<extra></extra>'
+        };
+
+        const startTrace3D = {
+            x: [xs[0]],
+            y: [ys[0]],
+            z: [fValues[0]],
+            mode: 'markers',
+            type: 'scatter3d',
+            name: 'Старт',
+            marker: {
+                size: 6,
+                color: '#22c55e',
+                symbol: 'diamond'
+            },
+            hovertemplate: 'Старт<br>x: %{x:.6f}<br>y: %{y:.6f}<br>f(x, y): %{z:.6f}<extra></extra>'
+        };
+
+        const finishTrace3D = {
+            x: [xs[xs.length - 1]],
+            y: [ys[ys.length - 1]],
+            z: [fValues[fValues.length - 1]],
+            mode: 'markers',
+            type: 'scatter3d',
+            name: 'Финиш',
+            marker: {
+                size: 7,
+                color: theme.finishColor,
+                symbol: 'circle'
+            },
+            hovertemplate: 'Финиш<br>x: %{x:.6f}<br>y: %{y:.6f}<br>f(x, y): %{z:.6f}<extra></extra>'
+        };
+
+        const layout3D = {
+            title: 'Поверхность функции и траектория движения',
+            paper_bgcolor: theme.paperBg,
+            font: {
+                color: theme.fontColor
+            },
+            margin: {
+                l: 0,
+                r: 0,
+                t: 60,
+                b: 0
+            },
+            scene: {
+                bgcolor: theme.plotBg,
+                xaxis: {
+                    title: 'x',
+                    range: [range.xMin, range.xMax],
+                    backgroundcolor: theme.plotBg,
+                    gridcolor: theme.gridColor,
+                    zerolinecolor: theme.zeroLineColor,
+                    linecolor: theme.axisLineColor,
+                    tickcolor: theme.axisLineColor
+                },
+                yaxis: {
+                    title: 'y',
+                    range: [range.yMin, range.yMax],
+                    backgroundcolor: theme.plotBg,
+                    gridcolor: theme.gridColor,
+                    zerolinecolor: theme.zeroLineColor,
+                    linecolor: theme.axisLineColor,
+                    tickcolor: theme.axisLineColor
+                },
+                zaxis: {
+                    title: 'f(x, y)',
+                    backgroundcolor: theme.plotBg,
+                    gridcolor: theme.gridColor,
+                    zerolinecolor: theme.zeroLineColor,
+                    linecolor: theme.axisLineColor,
+                    tickcolor: theme.axisLineColor
+                },
+                camera: {
+                    eye: {
+                        x: 1.8,
+                        y: -1.9,
+                        z: 1.35
+                    }
+                }
+            },
+            legend: {
+                orientation: 'h',
+                y: 1.05
+            }
+        };
+
+        Plotly.react(
+            'detail-plot-3d',
+            [surfaceTrace3D, trajectoryTrace3D, startTrace3D, finishTrace3D],
+            layout3D,
+            {
+                responsive: true,
+                displayModeBar: true
+            }
+        );
+    }
+
+    document.addEventListener('DOMContentLoaded', drawDetailPlots);
+    window.addEventListener('themeChanged', drawDetailPlots);
+</script>
+{% endif %}
+
+<script src="{% static 'main/js/theme.js' %}"></script>
+</body>
+</html>

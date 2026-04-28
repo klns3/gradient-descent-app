@@ -1,0 +1,143 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Учебные примеры</title>
+
+      <script>
+    (function () {
+        const savedTheme = localStorage.getItem('luft_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+    </script>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'main/css/style.css' %}">
+</head>
+<body class="app-body">
+
+    <nav class="navbar navbar-expand-lg app-navbar shadow-sm">
+        <div class="container-fluid px-4">
+            <div class="d-flex flex-column">
+                <span class="navbar-brand mb-0 app-brand">Учебные примеры</span>
+                <small class="text-white-50">
+                    Пользователь: <strong class="text-white">{{ request.user.username }}</strong>
+                </small>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3 mt-lg-0">
+                <button type="button" class="btn btn-light app-nav-btn theme-toggle-btn w-auto" data-theme-toggle>🌙 Тёмная тема</button>
+                <a class="btn btn-light app-nav-btn" href="{% url 'home' %}">На главную</a>
+                <a class="btn btn-light app-nav-btn" href="{% url 'history_list' %}">Сохраненные результаты</a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-fluid px-4 py-4">
+        {% if examples %}
+            <div class="row g-4">
+                {% for item in examples %}
+                    <div class="col-12 col-md-6 col-xxl-4">
+                        <div class="card border-0 shadow-lg app-card h-100 example-card-new">
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+                                    <div>
+                                        <h3 class="mb-1 example-card-title">{{ item.obj.title }}</h3>
+                                        <div class="text-secondary small">Готовый сценарий для демонстрации</div>
+                                    </div>
+
+                                    <span class="badge rounded-pill example-category-badge">
+                                        {{ item.obj.get_category_display }}
+                                    </span>
+                                </div>
+
+                                <div class="example-description mb-3">
+                                    {{ item.obj.description }}
+                                </div>
+
+                                <div class="example-plot-block mb-3">
+                                    <div class="example-plot-title">2D-график и примерная траектория</div>
+
+                                    <div
+                                        class="example-mini-plot"
+                                        data-params='{
+                                            "a": {{ item.obj.a|stringformat:"g" }},
+                                            "b": {{ item.obj.b|stringformat:"g" }},
+                                            "c": {{ item.obj.c|stringformat:"g" }},
+                                            "d": {{ item.obj.d|stringformat:"g" }},
+                                            "e": {{ item.obj.e|stringformat:"g" }},
+                                            "k": {{ item.obj.k|stringformat:"g" }},
+                                            "x0": {{ item.obj.x0|stringformat:"g" }},
+                                            "y0": {{ item.obj.y0|stringformat:"g" }},
+                                            "learning_rate": {{ item.obj.learning_rate|stringformat:"g" }},
+                                            "max_iterations": {{ item.obj.max_iterations }},
+                                            "epsilon": {{ item.obj.epsilon|stringformat:"g" }}
+                                        }'
+                                    ></div>
+                                </div>
+
+                                <div class="history-section-box mb-3">
+                                    <div class="history-section-title">Функция</div>
+                                    <div class="small text-dark-emphasis mb-1">
+                                        <strong>a:</strong> {{ item.obj.a }},
+                                        <strong>b:</strong> {{ item.obj.b }},
+                                        <strong>c:</strong> {{ item.obj.c }}
+                                    </div>
+                                    <div class="small text-dark-emphasis">
+                                        <strong>d:</strong> {{ item.obj.d }},
+                                        <strong>e:</strong> {{ item.obj.e }},
+                                        <strong>k:</strong> {{ item.obj.k }}
+                                    </div>
+                                </div>
+
+                                <div class="history-section-box mb-3">
+                                    <div class="history-section-title">Параметры запуска</div>
+                                    <div class="small text-dark-emphasis mb-1">
+                                        <strong>Начальная точка:</strong> ({{ item.obj.x0 }}, {{ item.obj.y0 }})
+                                    </div>
+                                    <div class="small text-dark-emphasis mb-1">
+                                        <strong>Шаг обучения:</strong> {{ item.obj.learning_rate }}
+                                    </div>
+                                    <div class="small text-dark-emphasis mb-1">
+                                        <strong>Максимум итераций:</strong> {{ item.obj.max_iterations }}
+                                    </div>
+                                    <div class="small text-dark-emphasis">
+                                        <strong>Точность:</strong> {{ item.obj.epsilon }}
+                                    </div>
+                                </div>
+
+                                <div class="mt-auto">
+                                    <a class="btn btn-primary w-100 fw-semibold rounded-3"
+                                       href="{% url 'home' %}?{{ item.query }}">
+                                        Загрузить на главную
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card border-0 shadow-lg app-card empty-state-card">
+                <div class="card-body p-4">
+                    <h3 class="mb-3">Учебные примеры пока не добавлены</h3>
+                    <p class="text-secondary mb-4">
+                        Их можно создать через административную панель Django.
+                    </p>
+                    <a class="btn btn-primary fw-semibold rounded-3" href="{% url 'home' %}">
+                        Вернуться на главную
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+    </main>
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <script src="{% static 'main/js/example_plots.js' %}"></script>
+
+    <script src="{% static 'main/js/theme.js' %}"></script>
+</body>
+</html>

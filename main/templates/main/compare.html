@@ -1,0 +1,382 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <title>Сравнение запусков</title>
+
+    <script>
+    (function () {
+        const savedTheme = localStorage.getItem('luft_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    })();
+    </script>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'main/css/style.css' %}">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
+    <style>
+        .compare-plot {
+            width: 100%;
+            height: 520px;
+        }
+
+        .compare-run-title {
+            margin-bottom: 1rem;
+            color: #1e1b4b;
+            font-size: 1.15rem;
+            font-weight: 800;
+        }
+
+        .compare-summary-card {
+            overflow: hidden;
+        }
+
+        @media (max-width: 767px) {
+            .compare-plot {
+                height: 360px;
+            }
+        }
+    </style>
+</head>
+<body class="app-body">
+
+<nav class="navbar navbar-expand-lg app-navbar shadow-sm">
+    <div class="container-fluid px-4">
+        <div class="d-flex flex-column">
+            <span class="navbar-brand mb-0 app-brand">Сравнение запусков</span>
+            <small class="text-white-50">
+                Пользователь: <strong class="text-white">{{ request.user.username }}</strong>
+            </small>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-3 mt-lg-0">
+                <button type="button" class="btn btn-light app-nav-btn theme-toggle-btn w-auto" data-theme-toggle>🌙 Тёмная тема</button>
+            <a class="btn btn-light app-nav-btn" href="{% url 'home' %}">На главную</a>
+            <a class="btn btn-light app-nav-btn" href="{% url 'history_list' %}">История</a>
+            <a class="btn btn-light app-nav-btn" href="{% url 'examples_list' %}">Учебные примеры</a>
+        </div>
+    </div>
+</nav>
+
+<main class="container-fluid px-4 py-4">
+
+    <div class="card border-0 shadow-lg app-card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-semibold">Первый запуск</label>
+                    <select name="run_1" class="form-select" required>
+                        <option value="">Выберите запуск</option>
+                        {% for run in runs %}
+                            <option value="{{ run.id }}" {% if run.id == run_1_id %}selected{% endif %}>
+                                #{{ run.id }} — {{ run.created_at|date:"d.m.Y H:i" }} — f={{ run.final_value|floatformat:4 }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-semibold">Второй запуск</label>
+                    <select name="run_2" class="form-select" required>
+                        <option value="">Выберите запуск</option>
+                        {% for run in runs %}
+                            <option value="{{ run.id }}" {% if run.id == run_2_id %}selected{% endif %}>
+                                #{{ run.id }} — {{ run.created_at|date:"d.m.Y H:i" }} — f={{ run.final_value|floatformat:4 }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-2">
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold rounded-3">
+                        Сравнить
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if same_run_error %}
+        <div class="alert alert-warning border-0 shadow-sm rounded-4">
+            Нужно выбрать два разных запуска. Один и тот же запуск сам с собой сравнивать бессмысленно — он победит и проиграет одновременно.
+        </div>
+    {% endif %}
+
+    <div id="compareEmpty" class="card border-0 shadow-lg app-card">
+        <div class="card-body">
+            <h3 class="mb-2">Выберите два запуска</h3>
+            <p class="text-secondary mb-0">
+                После выбора будут построены общая траектория, график изменения значения функции и график нормы градиента.
+            </p>
+        </div>
+    </div>
+
+    <div id="compareContent" style="display: none;">
+        <div class="row g-4 mb-4" id="summaryCards"></div>
+
+        <div class="row g-4">
+            <div class="col-12 col-xl-6">
+                <div class="card border-0 shadow-lg app-card h-100">
+                    <div class="card-header detail-card-header">
+                        <h3 class="mb-0">Сравнение траекторий</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="compareTrajectoryPlot" class="compare-plot"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-xl-6">
+                <div class="card border-0 shadow-lg app-card h-100">
+                    <div class="card-header detail-card-header detail-card-header-alt">
+                        <h3 class="mb-0">Сходимость f(x, y)</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="compareValuePlot" class="compare-plot"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12">
+                <div class="card border-0 shadow-lg app-card">
+                    <div class="card-header detail-card-header">
+                        <h3 class="mb-0">Норма градиента по шагам</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="compareGradientPlot" class="compare-plot"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<script type="application/json" id="compare-data">
+    {{ selected_runs_json|safe }}
+</script>
+
+<script>
+    function getComparePlotTheme() {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+
+        return {
+            paperBg: isDark ? '#0f172a' : '#ffffff',
+            plotBg: isDark ? '#0f172a' : '#ffffff',
+            fontColor: isDark ? '#e5e7eb' : '#111827',
+            gridColor: isDark ? 'rgba(148, 163, 184, 0.25)' : '#e5e7eb',
+            zeroLineColor: isDark ? 'rgba(226, 232, 240, 0.55)' : '#9ca3af',
+            axisLineColor: isDark ? 'rgba(226, 232, 240, 0.35)' : '#d1d5db'
+        };
+    }
+
+    function formatNumber(value) {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) {
+            return '—';
+        }
+
+        return Number(value).toFixed(6);
+    }
+
+    function gradientNorm(step) {
+        return Math.sqrt(step.grad_x * step.grad_x + step.grad_y * step.grad_y);
+    }
+
+    function renderSummaryCards(runs) {
+        const container = document.getElementById('summaryCards');
+
+        container.innerHTML = runs.map((run) => {
+            return `
+                <div class="col-12 col-xl-6">
+                    <div class="card border-0 shadow-lg app-card h-100 compare-summary-card">
+                        <div class="card-body">
+                            <h3 class="compare-run-title">Запуск #${run.id}</h3>
+
+                            <div class="detail-info-grid">
+                                <div class="detail-info-item"><span class="detail-label">Дата</span><span class="detail-value">${run.created_at}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Статус</span><span class="detail-value">${run.status}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Причина остановки</span><span class="detail-value">${run.stop_reason}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Шаг обучения</span><span class="detail-value">${run.learning_rate}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Максимум итераций</span><span class="detail-value">${run.max_iterations}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Точность</span><span class="detail-value">${run.epsilon}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Количество шагов</span><span class="detail-value">${run.steps_count}</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Итоговая точка</span><span class="detail-value">(${formatNumber(run.final_x)}, ${formatNumber(run.final_y)})</span></div>
+                                <div class="detail-info-item"><span class="detail-label">Итоговое значение</span><span class="detail-value">${formatNumber(run.final_value)}</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function getBaseLayout(title, theme) {
+        return {
+            title: title,
+            paper_bgcolor: theme.paperBg,
+            plot_bgcolor: theme.plotBg,
+            font: {
+                color: theme.fontColor
+            },
+            xaxis: {
+                title: 'Шаг',
+                zeroline: true,
+                zerolinecolor: theme.zeroLineColor,
+                gridcolor: theme.gridColor,
+                linecolor: theme.axisLineColor,
+                tickcolor: theme.axisLineColor
+            },
+            yaxis: {
+                zeroline: true,
+                zerolinecolor: theme.zeroLineColor,
+                gridcolor: theme.gridColor,
+                linecolor: theme.axisLineColor,
+                tickcolor: theme.axisLineColor
+            },
+            margin: {
+                l: 70,
+                r: 30,
+                t: 60,
+                b: 60
+            },
+            legend: {
+                orientation: 'h',
+                y: 1.12
+            }
+        };
+    }
+
+    function renderComparePlots(runs) {
+        const theme = getComparePlotTheme();
+
+        const trajectoryTraces = runs.map((run) => ({
+            x: run.steps.map(step => step.x),
+            y: run.steps.map(step => step.y),
+            mode: 'lines+markers',
+            type: 'scatter',
+            name: `Запуск #${run.id}`,
+            marker: {
+                size: 7
+            },
+            line: {
+                width: 3
+            },
+            text: run.steps.map(step => `Шаг ${step.step_number}`),
+            hovertemplate: '%{text}<br>x: %{x:.6f}<br>y: %{y:.6f}<extra></extra>'
+        }));
+
+        const trajectoryLayout = {
+            title: 'Траектории двух запусков',
+            paper_bgcolor: theme.paperBg,
+            plot_bgcolor: theme.plotBg,
+            font: {
+                color: theme.fontColor
+            },
+            xaxis: {
+                title: 'x',
+                zeroline: true,
+                zerolinecolor: theme.zeroLineColor,
+                showgrid: true,
+                gridcolor: theme.gridColor,
+                linecolor: theme.axisLineColor,
+                tickcolor: theme.axisLineColor
+            },
+            yaxis: {
+                title: 'y',
+                zeroline: true,
+                zerolinecolor: theme.zeroLineColor,
+                showgrid: true,
+                gridcolor: theme.gridColor,
+                linecolor: theme.axisLineColor,
+                tickcolor: theme.axisLineColor,
+                scaleanchor: 'x',
+                scaleratio: 1
+            },
+            margin: {
+                l: 60,
+                r: 30,
+                t: 60,
+                b: 60
+            },
+            legend: {
+                orientation: 'h',
+                y: 1.12
+            }
+        };
+
+        Plotly.react('compareTrajectoryPlot', trajectoryTraces, trajectoryLayout, {
+            responsive: true,
+            displayModeBar: true
+        });
+
+        const valueTraces = runs.map(run => ({
+            x: run.steps.map(step => step.step_number),
+            y: run.steps.map(step => step.function_value),
+            mode: 'lines+markers',
+            type: 'scatter',
+            name: `Запуск #${run.id}`,
+            hovertemplate: 'Шаг: %{x}<br>f(x, y): %{y:.8f}<extra></extra>'
+        }));
+
+        const valueLayout = getBaseLayout('Изменение значения функции', theme);
+        valueLayout.xaxis.title = 'Шаг';
+        valueLayout.yaxis.title = 'f(x, y)';
+
+        Plotly.react('compareValuePlot', valueTraces, valueLayout, {
+            responsive: true,
+            displayModeBar: true
+        });
+
+        const gradientTraces = runs.map(run => ({
+            x: run.steps.map(step => step.step_number),
+            y: run.steps.map(step => gradientNorm(step)),
+            mode: 'lines+markers',
+            type: 'scatter',
+            name: `Запуск #${run.id}`,
+            hovertemplate: 'Шаг: %{x}<br>||grad||: %{y:.8f}<extra></extra>'
+        }));
+
+        const gradientLayout = getBaseLayout('Изменение нормы градиента', theme);
+        gradientLayout.xaxis.title = 'Шаг';
+        gradientLayout.yaxis.title = '||grad||';
+        gradientLayout.yaxis.type = 'log';
+
+        Plotly.react('compareGradientPlot', gradientTraces, gradientLayout, {
+            responsive: true,
+            displayModeBar: true
+        });
+    }
+
+    function initComparePage() {
+        const dataElement = document.getElementById('compare-data');
+
+        if (!dataElement) {
+            return;
+        }
+
+        const runs = JSON.parse(dataElement.textContent.trim());
+
+        if (!runs || runs.length !== 2) {
+            return;
+        }
+
+        document.getElementById('compareEmpty').style.display = 'none';
+        document.getElementById('compareContent').style.display = 'block';
+
+        renderSummaryCards(runs);
+        renderComparePlots(runs);
+    }
+
+    document.addEventListener('DOMContentLoaded', initComparePage);
+
+    window.addEventListener('themeChanged', function () {
+        initComparePage();
+    });
+</script>
+
+    <script src="{% static 'main/js/theme.js' %}"></script>
+</body>
+</html>
